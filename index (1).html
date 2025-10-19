@@ -1,0 +1,326 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Spel: Andra Världskriget</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #90EE90; /* Mörkare ljusgrön för bättre kontrast */
+            color: #1A1A1A; /* Nästan svart för hög läsbarhet */
+            margin: 0;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .level {
+            font-size: clamp(1.5rem, 5vw, 2rem);
+            margin: 1rem 0;
+            font-weight: bold; /* Fet text för tydlighet */
+            color: #1A1A1A;
+        }
+        .question {
+            margin: 1rem 0;
+        }
+        .question p {
+            font-size: clamp(1rem, 4vw, 1.2rem);
+            margin: 0.5rem 0;
+            color: #1A1A1A;
+            font-weight: 500; /* Medium vikt för bättre läsbarhet */
+        }
+        .options {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .options button {
+            flex: 1 1 40%;
+            max-width: 150px;
+            padding: 0.75rem;
+            font-size: clamp(0.9rem, 3vw, 1rem);
+            background-color: #F5F5F5; /* Ljusgrå bakgrund för knappar */
+            color: #1A1A1A; /* Mörk text för hög kontrast */
+            border: 2px solid #333333; /* Mörkare ram för tydlighet */
+            border-radius: 5px;
+            cursor: pointer;
+            box-sizing: border-box;
+            transition: background-color 0.3s ease; /* Mjuk övergång för knapptryck */
+        }
+        .options button:hover {
+            background-color: #D3D3D3; /* Ljusgrå hover-effekt */
+        }
+        .options button.correct {
+            background-color: #228B22; /* Mörkare grön för rätt svar */
+            color: #FFFFFF; /* Vit text för hög kontrast */
+            border-color: #1A1A1A;
+        }
+        .options button:disabled {
+            background-color: #A9A9A9; /* Grå för inaktiva knappar */
+            cursor: not-allowed;
+        }
+        #next-level {
+            display: none;
+            margin: 1rem auto;
+            padding: 0.75rem 1.5rem;
+            font-size: clamp(1rem, 4vw, 1.2rem);
+            background-color: #1E90FF; /* Klarblå för nästa nivå-knapp */
+            color: #FFFFFF; /* Vit text för kontrast */
+            border: 2px solid #1A1A1A;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        #next-level:hover {
+            background-color: #1C86EE; /* Mörkare blå vid hover */
+        }
+        /* Stil för Gul nivå */
+        .yellow {
+            background-color: #FFD700; /* Mörkare gul för bättre kontrast */
+            color: #1A1A1A;
+        }
+        /* Stil för Röd nivå */
+        .red {
+            background-color: #DC143C; /* Mörkare röd för bättre kontrast */
+            color: #FFFFFF; /* Vit text för hög kontrast */
+        }
+        /* Justera textfärg för frågor och nivåvisning på röd nivå */
+        .red .level, .red .question p {
+            color: #FFFFFF;
+        }
+        @media (max-width: 600px) {
+            .options {
+                flex-direction: column;
+                align-items: center;
+            }
+            .options button {
+                flex: 1 1 100%;
+                max-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body id="body">
+    <div class="level" id="level-display">Grön Level</div>
+    
+    <div id="questions-container">
+        <div class="question" id="q1">
+            <p>Fråga 1: När började andra världskriget?</p>
+            <div class="options">
+                <button onclick="checkAnswer(this, false)">1938</button>
+                <button onclick="checkAnswer(this, true)">1939</button>
+                <button onclick="checkAnswer(this, false)">1940</button>
+                <button onclick="checkAnswer(this, false)">1941</button>
+            </div>
+        </div>
+        
+        <div class="question" id="q2">
+            <p>Fråga 2: Vilket land invaderade Polen 1939?</p>
+            <div class="options">
+                <button onclick="checkAnswer(this, false)">Frankrike</button>
+                <button onclick="checkAnswer(this, true)">Tyskland</button>
+                <button onclick="checkAnswer(this, false)">Italien</button>
+                <button onclick="checkAnswer(this, false)">Sovjetunionen</button>
+            </div>
+        </div>
+        
+        <div class="question" id="q3">
+            <p>Fråga 3: Vad hette de allierade styrkorna?</p>
+            <div class="options">
+                <button onclick="checkAnswer(this, true)">De allierade</button>
+                <button onclick="checkAnswer(this, false)">Axelmakterna</button>
+                <button onclick="checkAnswer(this, false)">Centralmakterna</button>
+                <button onclick="checkAnswer(this, false)">Ententen</button>
+            </div>
+        </div>
+        
+        <div class="question" id="q4">
+            <p>Fråga 4: I vilken stad kapitulerade Japan 1945?</p>
+            <div class="options">
+                <button onclick="checkAnswer(this, false)">Tokyo</button>
+                <button onclick="checkAnswer(this, false)">Hiroshima</button>
+                <button onclick="checkAnswer(this, true)">Nagasaki</button>
+                <button onclick="checkAnswer(this, false)">Kyoto</button>
+            </div>
+        </div>
+    </div>
+    
+    <button id="next-level" onclick="nextLevel()">Nästa nivå</button>
+
+    <script>
+        let currentLevel = 'green';
+        let correctAnswers = 0;
+        const totalQuestions = 4;
+
+        const questions = {
+            green: [
+                {
+                    text: "Fråga 1: När började andra världskriget?",
+                    options: ["1938", "1939", "1940", "1941"],
+                    correct: 1
+                },
+                {
+                    text: "Fråga 2: Vilket land invaderade Polen 1939?",
+                    options: ["Frankrike", "Tyskland", "Italien", "Sovjetunionen"],
+                    correct: 1
+                },
+                {
+                    text: "Fråga 3: Vad hette de allierade styrkorna?",
+                    options: ["De allierade", "Axelmakterna", "Centralmakterna", "Ententen"],
+                    correct: 0
+                },
+                {
+                    text: "Fråga 4: I vilken stad kapitulerade Japan 1945?",
+                    options: ["Tokyo", "Hiroshima", "Nagasaki", "Kyoto"],
+                    correct: 2
+                }
+            ],
+            yellow: [
+                {
+                    text: "Fråga 1: Vad kallades invasionen av Normandie 1944?",
+                    options: ["Operation Barbarossa", "Operation Overlord", "Operation Torch", "Operation Market Garden"],
+                    correct: 1
+                },
+                {
+                    text: "Fråga 2: Vem var Storbritanniens premiärminister under större delen av kriget?",
+                    options: ["Neville Chamberlain", "Clement Attlee", "Winston Churchill", "Anthony Eden"],
+                    correct: 2
+                },
+                {
+                    text: "Fråga 3: Vilket land var inte en del av Axelmakterna?",
+                    options: ["Tyskland", "Italien", "Japan", "USA"],
+                    correct: 3
+                },
+                {
+                    text: "Fråga 4: Vad hette den tyska krypteringsmaskinen?",
+                    options: ["Vigenère", "Enigma", "Lorenz", "Colossus"],
+                    correct: 1
+                }
+            ],
+            red: [
+                {
+                    text: "Fråga 1: Vad var kodnamnet för Tysklands invasion av Sovjetunionen 1941?",
+                    options: ["Operation Sealion", "Operation Barbarossa", "Operation Citadel", "Operation Weserübung"],
+                    correct: 1
+                },
+                {
+                    text: "Fråga 2: Vilken strid 1942-1943 blev en vändpunkt på östfronten?",
+                    options: ["Slaget vid Kursk", "Slaget vid Stalingrad", "Slaget vid Moskva", "Slaget vid Leningrad"],
+                    correct: 1
+                },
+                {
+                    text: "Fråga 3: Vem ledde de fria franska styrkorna under kriget?",
+                    options: ["Charles de Gaulle", "Philippe Pétain", "François Darlan", "Henri Giraud"],
+                    correct: 0
+                },
+                {
+                    text: "Fråga 4: Vad hette det amerikanska projektet för att utveckla atombomben?",
+                    options: ["Trinityprojektet", "Manhattanprojektet", "Apolloprojektet", "Los Alamosprojektet"],
+                    correct: 1
+                }
+            ]
+        };
+
+        function checkAnswer(button, isCorrect) {
+            if (isCorrect) {
+                button.innerText = 'Rätt!';
+                button.classList.add('correct');
+                correctAnswers++;
+                const buttons = button.parentElement.querySelectorAll('button');
+                buttons.forEach(btn => btn.disabled = true);
+                
+                if (correctAnswers === totalQuestions) {
+                    document.getElementById('next-level').style.display = 'block';
+                }
+            } else {
+                button.innerText = 'Fel!';
+                button.disabled = true;
+                // Återställ hela nivån vid fel svar
+                correctAnswers = 0;
+                loadQuestions(currentLevel);
+                alert('Fel svar! Du måste börja om på denna nivå.');
+            }
+        }
+
+        function nextLevel() {
+            correctAnswers = 0;
+            document.getElementById('next-level').style.display = 'none';
+            
+            if (currentLevel === 'green') {
+                currentLevel = 'yellow';
+                document.getElementById('level-display').innerText = 'Gul Level';
+                document.getElementById('body').classList.remove('red');
+                document.getElementById('body').classList.add('yellow');
+                loadQuestions('yellow');
+            } else if (currentLevel === 'yellow') {
+                currentLevel = 'red';
+                document.getElementById('level-display').innerText = 'Röd Level';
+                document.getElementById('body').classList.remove('yellow');
+                document.getElementById('body').classList.add('red');
+                loadQuestions('red');
+            } else {
+                alert('Spelet är klart!');
+            }
+        }
+
+        function loadQuestions(level) {
+            const container = document.getElementById('questions-container');
+            container.innerHTML = '';
+            questions[level].forEach((q, index) => {
+                const questionDiv = document.createElement('div');
+                questionDiv.className = 'question';
+                questionDiv.id = `q${index + 1}`;
+                questionDiv.innerHTML = `
+                    <p>${q.text}</p>
+                    <div class="options">
+                        ${q.options.map((option, i) => `
+                            <button onclick="checkAnswer(this, ${i === q.correct})" data-original-text="${option}">${option}</button>
+                        `).join('')}
+                    </div>
+                `;
+                container.appendChild(questionDiv);
+            });
+        }
+    </script>
+</body>
+</html>
